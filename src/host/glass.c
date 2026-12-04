@@ -114,6 +114,12 @@ void scemu_glass_size(const char *model, int *width, int *height)
 	size_at(glass_of(model), 1, width, height);
 }
 
+void scemu_glass_size_at(const char *model, int pitch, int *width, int *height)
+{
+	const glass_def_t *g = glass_of(model);
+	size_at(g, pitch_for(g, pitch), width, height);
+}
+
 /* the frame being drawn: how lit each pixel is, 0 to 1 */
 typedef struct canvas
 {
