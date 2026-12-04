@@ -318,6 +318,16 @@ static int model_place(const char *model)
 	return n < SCGUI_MODELS ? n : -1;
 }
 
+/* A model's folder in the sets' folder `roms`: its set's own (roms/sc55), or, where there is none, `roms` itself: the
+   sets are found by content one level of folders deep, whatever the folders are called ("Roland SC-55"). */
+static void set_folder(const char *roms, const char *model, char *out, size_t size)
+{
+	struct stat st;
+	snprintf(out, size, "%.1000s/%s", roms, model);
+	if (stat(out, &st) != 0 || !S_ISDIR(st.st_mode))
+		snprintf(out, size, "%.1000s", roms);
+}
+
 void scgui_settings_romdir(const scgui_settings_t *s, const char *model, char *out, size_t size)
 {
 	char roms[1024];
@@ -327,7 +337,7 @@ void scgui_settings_romdir(const scgui_settings_t *s, const char *model, char *o
 	else
 	{
 		scgui_settings_roms(s, roms, sizeof(roms));
-		snprintf(out, size, "%.1000s/%s", roms, model);
+		set_folder(roms, model, out, size);
 	}
 }
 
@@ -374,7 +384,7 @@ void scgui_profile_romdir(const scgui_profile_t *p, const scgui_settings_t *s, c
 	else if (p->roms[0])
 	{
 		scgui_profile_place(p, p->roms, roms, sizeof(roms));
-		snprintf(out, size, "%.1000s/%s", roms, p->model);
+		set_folder(roms, p->model, out, size);
 	}
 	else if (s)
 		scgui_settings_romdir(s, p->model, out, size);
