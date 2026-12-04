@@ -310,6 +310,7 @@ typedef struct place
 {
 	char path[PATH_LEN];
 	bool built;
+	uint64_t stamp;               /* what it held when scanned (place_stamp): scanned again once that changes */
 	found_t found[IMAGE_COUNT];
 } place_t;
 
@@ -507,16 +508,76 @@ static void release(void)
 	atomic_flag_clear_explicit(&place_lock, memory_order_release);
 }
 
+/* A place's stamp: its files' and folders' names, sizes and times, as deep as a scan goes, so that a set copied in
+ * (or a file replaced) while the program runs is seen at the next look without a scan of every file's contents. */
+static uint64_t stamp_mix(uint64_t h, uint64_t v)
+{
+	h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
+	return h;
+}
+
+static uint64_t entry_stamp(const struct stat *st)
+{
+#ifdef __APPLE__
+	const uint64_t ns = (uint64_t)st->st_mtimespec.tv_nsec;
+#elif defined(_WIN32)
+	const uint64_t ns = 0;
+#else
+	const uint64_t ns = (uint64_t)st->st_mtim.tv_nsec;
+#endif
+	return stamp_mix(stamp_mix((uint64_t)st->st_size, (uint64_t)st->st_mtime), ns);
+}
+
+static uint64_t place_stamp(const char *path, int depth)
+{
+	struct stat st;
+	if (stat(path, &st) != 0)
+		return 0;
+	uint64_t h = entry_stamp(&st);
+	if (!S_ISDIR(st.st_mode))
+		return h;
+	DIR *d = opendir(path);
+	if (!d)
+		return h;
+	const struct dirent *de;
+	while ((de = readdir(d)))
+	{
+		if (de->d_name[0] == '.')
+			continue;
+		char child[PATH_LEN];
+		snprintf(child, sizeof(child), "%s/%s", path, de->d_name);
+		/* the entries' order is the file system's: summed, so that it does not matter */
+		uint64_t e = 0;
+		for (const char *c = de->d_name; *c; c++)
+			e = stamp_mix(e, (uint8_t)*c);
+		if (stat(child, &st) == 0)
+			e = stamp_mix(e, S_ISDIR(st.st_mode) && depth > 0 ? place_stamp(child, depth - 1) : entry_stamp(&st));
+		h += e;
+	}
+	closedir(d);
+	return h;
+}
+
 static const place_t *place_get(const char *path)
 {
-	for (int n = 0; n < PLACES; n++)
+	const uint64_t stamp = place_stamp(path, 1);
+	place_t *c = NULL;
+	for (int n = 0; n < PLACES && !c; n++)
 		if (places[n].built && !strcmp(places[n].path, path))
-			return &places[n];
-	place_t *const c = &places[place_next];
-	place_next = (place_next + 1) % PLACES;
+		{
+			if (places[n].stamp == stamp)
+				return &places[n];
+			c = &places[n];     /* changed since: scanned again where it was */
+		}
+	if (!c)
+	{
+		c = &places[place_next];
+		place_next = (place_next + 1) % PLACES;
+	}
 	memset(c, 0, sizeof(*c));
 	snprintf(c->path, sizeof(c->path), "%s", path);
 	c->built = true;
+	c->stamp = stamp;
 	struct stat st;
 	if (stat(path, &st) == 0 && S_ISDIR(st.st_mode))
 		scan_dir(c, path, 1);

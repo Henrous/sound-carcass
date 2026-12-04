@@ -33,9 +33,12 @@
 #include <stdatomic.h>
 
 #include "au_models.h"
+#include "host/conf.h"
+#include "host/files.h"
 
 extern const clap_plugin_entry_t clap_entry;
 int scemu_clap_status(const clap_plugin_t *plugin);   /* clap.c */
+void scemu_clap_error(const clap_plugin_t *plugin, char *text, size_t size);
 
 #define MANUFACTURER 'Scmu'          /* mixed case: auval refuses an all-lowercase one */
 #define VERSION 0x00010000
@@ -51,7 +54,8 @@ int scemu_clap_status(const clap_plugin_t *plugin);   /* clap.c */
 
 /* private properties: the instance for the view, the port the MusicDevice calls go to, and the machine's state
    (UInt32: 0 loading, 1 sounding, 2 its load failed) for a host that waits before it plays */
-enum { kScemuAUProperty_Instance = 64000, kScemuAUProperty_MIDIPort = 64001, kScemuAUProperty_Status = 64002 };
+enum { kScemuAUProperty_Instance = 64000, kScemuAUProperty_MIDIPort = 64001, kScemuAUProperty_Status = 64002,
+       kScemuAUProperty_Error = 64003 };
 
 typedef struct
 {
@@ -692,6 +696,10 @@ static OSStatus prop_info(au_t *au, AudioUnitPropertyID id, AudioUnitScope scope
 		if (!global_only(scope, element, &err)) return err;
 		*out = (answer_t){ sizeof(UInt32), false };
 		return noErr;
+	case kScemuAUProperty_Error:
+		if (!global_only(scope, element, &err)) return err;
+		*out = (answer_t){ sizeof(CFStringRef), false };
+		return noErr;
 	case kAudioUnitProperty_PresentPreset:
 		if (!global_only(scope, element, &err)) return err;
 		*out = (answer_t){ sizeof(AUPreset), true };
@@ -776,6 +784,17 @@ static OSStatus prop_get(au_t *au, AudioUnitPropertyID id, AudioUnitScope scope,
 	case kScemuAUProperty_Status:
 		*(UInt32 *)data = au->plugin ? (UInt32)scemu_clap_status(au->plugin) : 2;
 		return noErr;
+	case kScemuAUProperty_Error:
+	{
+		/* the caller releases it */
+		char text[1200] = "";
+		if (au->plugin)
+			scemu_clap_error(au->plugin, text, sizeof text);
+		else
+			snprintf(text, sizeof text, "the plugin could not be made");
+		*(CFStringRef *)data = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
+		return noErr;
+	}
 	case kAudioUnitProperty_TailTime:
 		*(Float64 *)data = 4.0;    /* the reverb */
 		return noErr;
@@ -1348,6 +1367,27 @@ __attribute__((visibility("default"))) bool ScemuAUModel(unsigned index, OSType 
 }
 
 __attribute__((visibility("default"))) OSType ScemuAUManufacturer(void) { return MANUFACTURER; }
+
+/* Whether the model's ROM set is where a unit of it would look (SCEMU_ROMS, the settings), found by content, without
+   making a unit: for a host's list of the models (JamStation marks those it can play).  What it lacks in `text`. */
+__attribute__((visibility("default"))) bool ScemuAUROMsFound(OSType subtype, char *text, size_t size)
+{
+	const model_t *model = model_of(subtype);
+	char none[1];
+	if (!text || !size)
+		text = none, size = sizeof none;
+	text[0] = 0;
+	if (!model)
+		return false;
+	char err[512] = "", dir[1024];
+	scgui_settings_t s;
+	scgui_settings_load(&s, err, sizeof err);
+	scgui_settings_romdir(&s, model->name, dir, sizeof dir);
+	scgui_rom_file_t files[SCGUI_ROLES];
+	scemu_rom_path_t paths[SCGUI_ROLES];
+	const int count = scgui_rom_paths(&s, NULL, model->name, paths, files, SCGUI_ROLES);
+	return scemu_files_status(model->name, dir, paths, count, text, size);
+}
 
 /* ---------------------------------------------------------------- the window */
 

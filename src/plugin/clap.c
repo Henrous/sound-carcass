@@ -2292,6 +2292,22 @@ int scemu_clap_status(const clap_plugin_t *plugin)
 	return atomic_load(&in->mc->phase) == SCMACHINE_FAILED ? 2 : 0;
 }
 
+/* ... and why the load failed (the ROM files the set lacks, for one), "" while it has not */
+void scemu_clap_error(const clap_plugin_t *plugin, char *text, size_t size);
+void scemu_clap_error(const clap_plugin_t *plugin, char *text, size_t size)
+{
+	const instance_t *in = plugin->plugin_data;
+	scmachine_t *mc = in->mc;
+	if (!size)
+		return;
+	text[0] = 0;
+	if (atomic_load(&in->live) || atomic_load(&mc->phase) != SCMACHINE_FAILED)
+		return;
+	pthread_mutex_lock(&mc->progress_lock);
+	snprintf(text, size, "%s", mc->progress);
+	pthread_mutex_unlock(&mc->progress_lock);
+}
+
 static bool entry_init(const char *plugin_path)
 {
 	(void)plugin_path;

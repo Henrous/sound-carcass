@@ -1,8 +1,9 @@
 /* Finding a machine's ROM images, for every model the same way: by their contents (the CRC32 and the size of the dump),
  * so that neither file nor zip entry names matter.  The places looked at, in order: the directory given, then
  * ~/.mame/roms (on Windows also under the user's folder and Wine's home); in each, every zip and every loose file of
- * a size some image has, one level of subdirectories deep.  Each place is scanned once and remembered, and a set
- * loaded before can be taken from where it was without the scan (roms_found_take).
+ * a size some image has, one level of subdirectories deep.  Each place is scanned once and remembered until what it
+ * holds changes (its files' names, sizes and times, looked at each time), and a set loaded before can be taken from
+ * where it was without the scan (roms_found_take).
  *
  * A file can stand in for one of a set's roles whatever its CRC, only its size checked: "cpu" (the CPU's own ROM),
  * "program", "wave1" and on (the set's own wave chips, in board order), "wave" (the whole wave set in one file: a

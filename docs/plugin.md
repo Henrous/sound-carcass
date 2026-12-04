@@ -66,6 +66,9 @@ list the models.
   message in a UMP group other than 0 goes to that group's port.  The machine's MIDI OUT is not passed on.
 - **Ready**: the private property 64002 (global, `UInt32`, read-only) is 0 while the machine loads, 1 once it sounds,
   2 when its load failed (its ROMs not found, say). MIDI sent before 1 is lost, so a host waits for it.
+- **Why it failed**: the private property 64003 (global, `CFStringRef` the caller releases, read-only) says why
+  once 64002 is 2, as the window does: for a ROM set not found, the files it lacks (`No SC-88 ROM set in …: no …`).
+  It is empty otherwise.
 - **State**: `ClassInfo` (`fullState`) carries the plugin's whole state as `scemu-state`.
 - **The window**: the CocoaUI view (`requestViewController`), the plugin's window.
 - **Audio in** (sampling, the SD-90's inputs): only for a host that asks for it by setting the input scope's element
