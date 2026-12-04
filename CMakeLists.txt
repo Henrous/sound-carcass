@@ -454,7 +454,8 @@ if(APPLE AND SCEMU_BUILD_PLUGIN AND TARGET editor_window AND TARGET scemu_host)
 	target_compile_options(scemu_au PRIVATE -Wall -Wextra -Wno-unused-parameter)
 	set_source_files_properties(src/plugin/au.m PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
 	target_link_options(scemu_au PRIVATE -Wl,-exported_symbol,_ScemuAUFactory -Wl,-exported_symbol,_ScemuAUModelCount
-		-Wl,-exported_symbol,_ScemuAUModel -Wl,-exported_symbol,_ScemuAUManufacturer)
+		-Wl,-exported_symbol,_ScemuAUModel -Wl,-exported_symbol,_ScemuAUManufacturer
+		-Wl,-exported_symbol,_ScemuAUROMsFound)
 endif()
 
 # the editor's ABOUT page: the build's version, and the licences of what the binaries have built in

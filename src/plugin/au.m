@@ -33,6 +33,8 @@
 #include <stdatomic.h>
 
 #include "au_models.h"
+#include "host/conf.h"
+#include "host/files.h"
 
 extern const clap_plugin_entry_t clap_entry;
 int scemu_clap_status(const clap_plugin_t *plugin);   /* clap.c */
@@ -1365,6 +1367,27 @@ __attribute__((visibility("default"))) bool ScemuAUModel(unsigned index, OSType 
 }
 
 __attribute__((visibility("default"))) OSType ScemuAUManufacturer(void) { return MANUFACTURER; }
+
+/* Whether the model's ROM set is where a unit of it would look (SCEMU_ROMS, the settings), found by content, without
+   making a unit: for a host's list of the models (JamStation marks those it can play).  What it lacks in `text`. */
+__attribute__((visibility("default"))) bool ScemuAUROMsFound(OSType subtype, char *text, size_t size)
+{
+	const model_t *model = model_of(subtype);
+	char none[1];
+	if (!text || !size)
+		text = none, size = sizeof none;
+	text[0] = 0;
+	if (!model)
+		return false;
+	char err[512] = "", dir[1024];
+	scgui_settings_t s;
+	scgui_settings_load(&s, err, sizeof err);
+	scgui_settings_romdir(&s, model->name, dir, sizeof dir);
+	scgui_rom_file_t files[SCGUI_ROLES];
+	scemu_rom_path_t paths[SCGUI_ROLES];
+	const int count = scgui_rom_paths(&s, NULL, model->name, paths, files, SCGUI_ROLES);
+	return scemu_files_status(model->name, dir, paths, count, text, size);
+}
 
 /* ---------------------------------------------------------------- the window */
 
