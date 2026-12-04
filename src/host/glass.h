@@ -18,6 +18,8 @@
 
 /* the glass's size at a pixel a pitch, 0 by 0 for a model without one */
 void scemu_glass_size(const char *model, int *width, int *height);
+/* its size as scemu_glass draws it at `pitch` (taken down as scemu_glass takes it) */
+void scemu_glass_size_at(const char *model, int pitch, int *width, int *height);
 /* the glass blank, before the machine runs */
 void scemu_glass_blank(const char *model, int pitch, bool clear, uint8_t *rgba, int *width, int *height);
 /* the machine's display now, `blink` the phase of the cursor's blink; false where it cannot be read */
