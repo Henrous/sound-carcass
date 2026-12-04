@@ -262,6 +262,14 @@ void scgui_settings_place(const char *value, char *out, size_t size)
 
 void scgui_settings_roms(const scgui_settings_t *s, char *out, size_t size)
 {
+	/* SCEMU_ROMS, where a host that loads the plugin says where the sets are (as S_MU2000_ROMS for S-MU2000),
+	   before the settings' folder */
+	const char *env = getenv("SCEMU_ROMS");
+	if (env && *env)
+	{
+		scgui_settings_place(env, out, size);
+		return;
+	}
 	scgui_settings_place(s->roms[0] ? s->roms : "~/.mame/roms", out, size);
 }
 

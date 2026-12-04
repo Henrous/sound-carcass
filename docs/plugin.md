@@ -47,3 +47,25 @@ plugin's.
 
 A VST3 build.  The Windows build is made with mingw-w64 and renders under Wine as on Linux; its window has not been
 tried.
+
+## Audio Units on macOS
+
+On macOS the build also makes `scemu.component`: the same instruments as Audio Units v2 (`aumu`), one component per
+model, manufacturer `Scmu`, the subtypes listed in `SCEMU_AU_MODELS` in `CMakeLists.txt` (`SC8P` the SC-88Pro,
+`S885` the SC-8850, ...).  Each one hosts its model's CLAP plugin, built into the same binary, so the machine, its
+state and its window are the plugin's.  Put it in `~/Library/Audio/Plug-Ins/Components/` for a host that looks there.
+
+A host can also load it without installing it, as XGMidi JamStation loads S-MU2000: `dlopen` the bundle's binary,
+take `ScemuAUFactory` and `AudioComponentRegister` it for the subtypes it wants (under any manufacturer; the factory
+looks at the type and the subtype only).  `ScemuAUModelCount()` and `ScemuAUModel(index, &subtype, &name, &title)`
+list the models.
+
+- **ROMs**: `SCEMU_ROMS` in the environment names the ROM sets' folder, before the settings' one.
+- **MIDI**: to MIDI IN A.  AVAudioUnit's `scheduleMIDIEventBlock` does not carry its cable into an AUv2, so the
+  private property 64001 (global, `UInt32`) sets the port the messages go to (1 for IN B); a MIDI 1.0 event list's
+  message in a UMP group other than 0 goes to that group's port.  The machine's MIDI OUT is not passed on.
+- **State**: `ClassInfo` (`fullState`) carries the plugin's whole state as `scemu-state`.
+- **The window**: the CocoaUI view (`requestViewController`), the plugin's window.
+- **Audio in** (sampling, the SD-90's inputs): only for a host that asks for it by setting the input scope's element
+  count to 1.
+- `SCEMU_AU_TRACE=1` prints each MIDI message the host hands over, with its port, on stderr.
