@@ -27,7 +27,8 @@
 	url = https://github.com/btzy/nativefiledialog-extended
 [submodule "thirdparty/quickdom"]
 	path = thirdparty/quickdom
-	url = https://github.com/superctr/quickdom.git
+	url = https://github.com/Henrous/quickdom.git
+	branch = macos
 [submodule "thirdparty/synthfs"]
 	path = thirdparty/synthfs
 	url = https://github.com/superctr/synthfs.git

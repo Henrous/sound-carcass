@@ -39,6 +39,8 @@ static int64_t time_of(const struct stat *st)
 {
 #ifdef _WIN32
 	return (int64_t)st->st_mtime;
+#elif defined(__APPLE__)
+	return (int64_t)st->st_mtimespec.tv_sec * 1000000000 + st->st_mtimespec.tv_nsec;
 #else
 	return (int64_t)st->st_mtim.tv_sec * 1000000000 + st->st_mtim.tv_nsec;
 #endif

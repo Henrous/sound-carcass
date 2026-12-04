@@ -174,6 +174,9 @@ static void *browse_thread(void *arg)
 		char *folder = start_folder(j->start);
 #ifdef _WIN32
 		const nfdwindowhandle_t parent = { NFD_WINDOW_HANDLE_TYPE_WINDOWS, (void *)j->parent };
+#elif defined(__APPLE__)
+		/* the native view is an NSView, nfd wants its NSWindow: the panel stands alone, modal to the app */
+		const nfdwindowhandle_t parent = { NFD_WINDOW_HANDLE_TYPE_UNSET, NULL };
 #else
 		const nfdwindowhandle_t parent = { NFD_WINDOW_HANDLE_TYPE_X11, (void *)j->parent };
 #endif
@@ -302,6 +305,12 @@ static bool op_browse(void *user, int id, const editor_browse_t *b)
 			j->filter_count++;
 		}
 	j->parent = qdom_window_native(w->win);
+#ifdef __APPLE__
+	/* Cocoa's panels open on the main thread alone: the dialog runs here, modal, and is answered by the next frame */
+	w->job = j;
+	browse_thread(j);
+	return true;
+#endif
 	pthread_t t;
 	if (pthread_create(&t, NULL, browse_thread, j))
 	{

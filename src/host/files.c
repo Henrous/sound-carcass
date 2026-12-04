@@ -656,8 +656,13 @@ void scemu_show_folder(const char *path)
 		return;
 	*slash = 0;
 	extern char **environ;
-	char *argv[] = { "xdg-open", dir[0] ? dir : "/", NULL };
+#ifdef __APPLE__
+	const char *opener = "open";
+#else
+	const char *opener = "xdg-open";
+#endif
+	char *argv[] = { (char *)opener, dir[0] ? dir : "/", NULL };
 	pid_t pid;
-	posix_spawnp(&pid, "xdg-open", NULL, NULL, argv, environ);
+	posix_spawnp(&pid, opener, NULL, NULL, argv, environ);
 #endif
 }
