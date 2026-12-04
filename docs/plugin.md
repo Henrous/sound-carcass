@@ -64,6 +64,8 @@ list the models.
 - **MIDI**: to MIDI IN A.  AVAudioUnit's `scheduleMIDIEventBlock` does not carry its cable into an AUv2, so the
   private property 64001 (global, `UInt32`) sets the port the messages go to (1 for IN B); a MIDI 1.0 event list's
   message in a UMP group other than 0 goes to that group's port.  The machine's MIDI OUT is not passed on.
+- **Ready**: the private property 64002 (global, `UInt32`, read-only) is 0 while the machine loads, 1 once it sounds,
+  2 when its load failed (its ROMs not found, say). MIDI sent before 1 is lost, so a host waits for it.
 - **State**: `ClassInfo` (`fullState`) carries the plugin's whole state as `scemu-state`.
 - **The window**: the CocoaUI view (`requestViewController`), the plugin's window.
 - **Audio in** (sampling, the SD-90's inputs): only for a host that asks for it by setting the input scope's element

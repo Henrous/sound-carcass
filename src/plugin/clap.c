@@ -2281,6 +2281,17 @@ static const clap_plugin_factory_t factory = { factory_count, factory_descriptor
 
 /* ---------------------------------------------------------------- the entry */
 
+/* for the Audio Units (au.m), which host this plugin in the same binary: 1 once the machine sounds, 2 when its load
+   failed, 0 while it loads */
+int scemu_clap_status(const clap_plugin_t *plugin);
+int scemu_clap_status(const clap_plugin_t *plugin)
+{
+	const instance_t *in = plugin->plugin_data;
+	if (atomic_load(&in->live))
+		return 1;
+	return atomic_load(&in->mc->phase) == SCMACHINE_FAILED ? 2 : 0;
+}
+
 static bool entry_init(const char *plugin_path)
 {
 	(void)plugin_path;

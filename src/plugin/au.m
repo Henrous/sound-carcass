@@ -35,6 +35,7 @@
 #include "au_models.h"
 
 extern const clap_plugin_entry_t clap_entry;
+int scemu_clap_status(const clap_plugin_t *plugin);   /* clap.c */
 
 #define MANUFACTURER 'Scmu'          /* mixed case: auval refuses an all-lowercase one */
 #define VERSION 0x00010000
@@ -48,8 +49,9 @@ extern const clap_plugin_entry_t clap_entry;
 #define LISTENERS 32
 #define NOTIFIES 8
 
-/* private properties: the instance for the view, the port the MusicDevice calls go to */
-enum { kScemuAUProperty_Instance = 64000, kScemuAUProperty_MIDIPort = 64001 };
+/* private properties: the instance for the view, the port the MusicDevice calls go to, and the machine's state
+   (UInt32: 0 loading, 1 sounding, 2 its load failed) for a host that waits before it plays */
+enum { kScemuAUProperty_Instance = 64000, kScemuAUProperty_MIDIPort = 64001, kScemuAUProperty_Status = 64002 };
 
 typedef struct
 {
@@ -686,6 +688,10 @@ static OSStatus prop_info(au_t *au, AudioUnitPropertyID id, AudioUnitScope scope
 		if (!global_only(scope, element, &err)) return err;
 		*out = (answer_t){ sizeof(Float64), false };
 		return noErr;
+	case kScemuAUProperty_Status:
+		if (!global_only(scope, element, &err)) return err;
+		*out = (answer_t){ sizeof(UInt32), false };
+		return noErr;
 	case kAudioUnitProperty_PresentPreset:
 		if (!global_only(scope, element, &err)) return err;
 		*out = (answer_t){ sizeof(AUPreset), true };
@@ -766,6 +772,9 @@ static OSStatus prop_get(au_t *au, AudioUnitPropertyID id, AudioUnitScope scope,
 		return noErr;
 	case kAudioUnitProperty_Latency:
 		*(Float64 *)data = 0;
+		return noErr;
+	case kScemuAUProperty_Status:
+		*(UInt32 *)data = au->plugin ? (UInt32)scemu_clap_status(au->plugin) : 2;
 		return noErr;
 	case kAudioUnitProperty_TailTime:
 		*(Float64 *)data = 4.0;    /* the reverb */
