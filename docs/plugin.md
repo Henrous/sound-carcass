@@ -7,7 +7,8 @@ its own firmware on its own emulated board, with the player's editor as its wind
 ## Installing
 
 The build makes `scemu.clap` beside the other tools (`-DSCEMU_BUILD_PLUGIN=OFF` leaves it out).  Put it where the
-host looks: `~/.clap/` or `/usr/lib/clap/` on Linux, `%COMMONPROGRAMFILES%\CLAP` on Windows.  A host that runs in a
+host looks: `~/.clap/` or `/usr/lib/clap/` on Linux, `%COMMONPROGRAMFILES%\CLAP` on Windows, `~/Library/Audio/Plug-Ins/CLAP/`
+on macOS (where the build makes it a bundle, `scemu.clap/Contents/MacOS/scemu`).  A host that runs in a
 sandbox (Flatpak) has to be allowed to see that folder and the ROMs.
 
 The ROM sets are found as the player finds them (`roms.md`), from the player's settings (`~/.config/scemu/settings.conf`,

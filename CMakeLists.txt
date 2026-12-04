@@ -375,7 +375,15 @@ if(SCEMU_BUILD_PLUGIN AND TARGET editor_window AND TARGET scemu_host)
 		C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 	target_include_directories(scemu_clap PRIVATE thirdparty/clap/include)
 	target_link_libraries(scemu_clap PRIVATE scemu_host editor_window)
-	if(NOT MSVC)
+	if(APPLE)
+		# a bundle, scemu.clap/Contents/MacOS/scemu, with only clap_entry leaving it
+		set_target_properties(scemu_clap PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION clap SUFFIX ""
+			MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/Info.plist.in
+			MACOSX_BUNDLE_GUI_IDENTIFIER net.superctr.sound-carcass MACOSX_BUNDLE_BUNDLE_NAME scemu
+			MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1.0 MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0)
+		target_compile_options(scemu_clap PRIVATE -Wall -Wextra -Wno-unused-parameter)
+		target_link_options(scemu_clap PRIVATE -Wl,-exported_symbol,_clap_entry)
+	elseif(NOT MSVC)
 		target_compile_options(scemu_clap PRIVATE -Wall -Wextra -Wno-unused-parameter)
 		target_link_options(scemu_clap PRIVATE -static-libstdc++ -static-libgcc)
 	endif()

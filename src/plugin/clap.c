@@ -47,6 +47,8 @@
 
 #ifdef _WIN32
 #define WINDOW_API CLAP_WINDOW_API_WIN32
+#elif defined(__APPLE__)
+#define WINDOW_API CLAP_WINDOW_API_COCOA
 #else
 #define WINDOW_API CLAP_WINDOW_API_X11
 #endif
@@ -1932,6 +1934,23 @@ static double wall_ms(const instance_t *in)
 	return 1000.0 * (double)(t.tv_sec - in->t0.tv_sec) + (double)(t.tv_nsec - in->t0.tv_nsec) / 1e6;
 }
 
+/* the host's sizes to the window's device pixels: a macOS host sizes in points (and never sets a scale), the
+   window is in pixels, two to a point on a Retina screen; the others size in pixels */
+static double host_pixels(const instance_t *in)
+{
+#ifdef __APPLE__
+	return in->window ? editor_window_scale(in->window) : 1;
+#else
+	return 1;
+#endif
+}
+
+static void window_set_host_size(instance_t *in, uint32_t width, uint32_t height)
+{
+	const double f = host_pixels(in);
+	editor_window_set_pixels(in->window, (int)(width * f + 0.5), (int)(height * f + 0.5));
+}
+
 static bool window_open(instance_t *in)
 {
 	if (in->window)
@@ -1958,7 +1977,7 @@ static bool window_open(instance_t *in)
 		logf_(in, CLAP_LOG_WARNING, "%s: no window: %s", in->info->title, err);
 		return false;
 	}
-	editor_window_set_pixels(in->window, (int)in->width, (int)in->height);
+	window_set_host_size(in, in->width, in->height);
 	return true;
 }
 
@@ -2089,8 +2108,9 @@ static bool gui_get_size(const clap_plugin_t *plugin, uint32_t *width, uint32_t 
 	{
 		int w, h;
 		editor_window_pixels(in->window, &w, &h);
-		in->width = (uint32_t)w;
-		in->height = (uint32_t)h;
+		const double f = host_pixels(in);
+		in->width = (uint32_t)(w / f + 0.5);
+		in->height = (uint32_t)(h / f + 0.5);
 	}
 	*width = in->width;
 	*height = in->height;
@@ -2128,7 +2148,7 @@ static bool gui_set_size(const clap_plugin_t *plugin, uint32_t width, uint32_t h
 	in->width = width;
 	in->height = height;
 	if (in->window)
-		editor_window_set_pixels(in->window, (int)width, (int)height);
+		window_set_host_size(in, width, height);
 	return true;
 }
 
@@ -2139,6 +2159,8 @@ static bool gui_set_parent(const clap_plugin_t *plugin, const clap_window_t *win
 		return false;
 #ifdef _WIN32
 	in->parent = (uintptr_t)window->win32;
+#elif defined(__APPLE__)
+	in->parent = (uintptr_t)window->cocoa;   /* an NSView */
 #else
 	in->parent = (uintptr_t)window->x11;
 #endif

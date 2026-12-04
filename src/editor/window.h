@@ -31,6 +31,8 @@ void editor_window_size(const editor_window_t *w, int *width, int *height);
 /* its size in device pixels, now and asked for (a plugin's host sizing it) */
 void editor_window_pixels(const editor_window_t *w, int *width, int *height);
 void editor_window_set_pixels(editor_window_t *w, int width, int height);
+/* device pixels to a page's pixel (2 on a Retina screen) */
+double editor_window_scale(const editor_window_t *w);
 /* what the editor keeps between sessions as it holds it now, with the ops' kept (NULL without) */
 const char *editor_window_kept(const editor_window_t *w);
 
