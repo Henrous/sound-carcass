@@ -32,6 +32,10 @@ bool scemu_live_found(const char *model, const char *rom_dir, char *text, size_t
 /* The model (by its set's name, "sc55") from the ROM set found by content in `rom_dir`, rendered at `out_rate`.
  * It loads and boots on a thread of its own; NULL only where memory runs out. */
 scemu_live_t *scemu_live_open(const char *model, const char *rom_dir, uint32_t out_rate);
+/* The same with the battery memory a host kept (scemu_live_nvram's image, `nvram_size` bytes; NULL for none): the
+ * machine boots with it, as with its battery, and no factory reset fills it.  An image of another size is left out. */
+scemu_live_t *scemu_live_open_nvram(const char *model, const char *rom_dir, uint32_t out_rate,
+                                    const void *nvram, size_t nvram_size);
 void scemu_live_close(scemu_live_t *l);
 
 scemu_live_status_t scemu_live_status(const scemu_live_t *l);
@@ -45,6 +49,11 @@ void scemu_live_render(scemu_live_t *l, float *left, float *right, size_t frames
 /* One whole MIDI message (a SysEx with its F0 and F7) for input `port`, played at the next render; from any thread.
  * False where the queue is full or the message does not fit it. */
 bool scemu_live_midi(scemu_live_t *l, int port, const uint8_t *bytes, size_t count);
+
+/* The battery memory as it is now (the JV-880's internal patches and performances), for a host to keep: copied into
+ * `buffer` where it holds `size` bytes, its size returned (0 before the machine runs, or for a model without one);
+ * with `buffer` NULL only the size.  From any thread but the render's; it waits for a render under way. */
+size_t scemu_live_nvram(scemu_live_t *l, void *buffer, size_t size);
 
 /* The gain after the machine, 1 for its own level (the VOLUME knob's start for the model, host/volume.h, is the
  * default). */

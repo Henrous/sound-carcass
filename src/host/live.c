@@ -24,6 +24,8 @@ struct scemu_live
 	char model[32];
 	char rom_dir[1024];
 	uint32_t out_rate;
+	void *nvram;          /* the battery memory to boot with, NULL for none; freed by the boot */
+	size_t nvram_size;
 
 	/* the machine, the render's; the boot holds `lock` until it has started */
 	pthread_mutex_t lock;
@@ -81,10 +83,23 @@ static void *boot(void *user)
 	b.config.sh2_interpreter = true;   /* no code made at run time */
 	b.computer = -1;
 	b.factory = SCEMU_FACTORY_BLANK;
+	b.nvram = l->nvram;
+	b.nvram_size = l->nvram_size;
 	scemu_built_t built;
 	memset(&built, 0, sizeof built);
 	char err[256] = "";
 	scemu_t *m = scemu_build_open(&b, &built, err, sizeof err);
+	if (!m && l->nvram)
+	{
+		/* a memory this machine does not take (another size): booted as without it */
+		b.nvram = NULL;
+		b.nvram_size = 0;
+		memset(&built, 0, sizeof built);
+		err[0] = 0;
+		m = scemu_build_open(&b, &built, err, sizeof err);
+	}
+	free(l->nvram);
+	l->nvram = NULL;
 	if (m && !scemu_build_start(m, &b, &built))
 	{
 		snprintf(err, sizeof err, "the %s's factory reset did not complete", l->model);
@@ -117,9 +132,20 @@ bool scemu_live_found(const char *model, const char *rom_dir, char *text, size_t
 
 scemu_live_t *scemu_live_open(const char *model, const char *rom_dir, uint32_t out_rate)
 {
+	return scemu_live_open_nvram(model, rom_dir, out_rate, NULL, 0);
+}
+
+scemu_live_t *scemu_live_open_nvram(const char *model, const char *rom_dir, uint32_t out_rate,
+                                    const void *nvram, size_t nvram_size)
+{
 	scemu_live_t *l = calloc(1, sizeof *l);
 	if (!l)
 		return NULL;
+	if (nvram && nvram_size && (l->nvram = malloc(nvram_size)) != NULL)
+	{
+		memcpy(l->nvram, nvram, nvram_size);
+		l->nvram_size = nvram_size;
+	}
 	snprintf(l->model, sizeof l->model, "%s", model ? model : "");
 	snprintf(l->rom_dir, sizeof l->rom_dir, "%s", rom_dir ? rom_dir : "");
 	l->out_rate = out_rate ? out_rate : 48000;
@@ -141,12 +167,25 @@ scemu_live_t *scemu_live_open(const char *model, const char *rom_dir, uint32_t o
 	return l;
 }
 
+size_t scemu_live_nvram(scemu_live_t *l, void *buffer, size_t size)
+{
+	if (!l || atomic_load(&l->status) != SCEMU_LIVE_READY)
+		return 0;
+	pthread_mutex_lock(&l->lock);
+	size_t need = l->m ? scemu_nvram_size(l->m) : 0;
+	if (buffer && need && size >= need)
+		need = scemu_nvram_get(l->m, buffer, need);
+	pthread_mutex_unlock(&l->lock);
+	return need;
+}
+
 void scemu_live_close(scemu_live_t *l)
 {
 	if (!l)
 		return;
 	if (l->booting)
 		pthread_join(l->boot, NULL);
+	free(l->nvram);
 	pthread_mutex_lock(&l->lock);
 	resample_close(l->rs);
 	if (l->m)
